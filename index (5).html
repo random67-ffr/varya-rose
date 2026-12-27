@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для тебя, родная:</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 42%, #240711 0%, #120308 55%, #080104 100%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 14px 18px;
+      user-select: none;
+    }
+    .title {
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      color: #f7dce4;
+      text-shadow: 0 0 14px rgba(255, 80, 130, 0.55);
+      z-index: 2;
+      margin-top: 6px;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .editor {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 410px;
+      background: rgba(16, 12, 18, 0.86);
+      border: 1px solid rgba(255, 120, 160, 0.18);
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .editor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: #9e95a3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .dots {
+      position: absolute;
+      left: 12px;
+      display: flex;
+      gap: 6px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .code-box {
+      padding: 10px 12px;
+      height: 126px;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #d6cedb;
+      white-space: pre;
+    }
+    .kw { color: #ff79c6; }
+    .fn { color: #8be9fd; }
+    .str { color: #f1fa8c; }
+    .num { color: #bd93f9; }
+    .ln { color: #5c5366; display: inline-block; width: 22px; }
+  </style>
+</head>
+<body>
+  <div class="title">для тебя, родная:</div>
+  <canvas id="c"></canvas>
+
+  <div class="editor">
+    <div class="editor-bar">
+      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <span>bloom.py — main()</span>
+    </div>
+    <div class="code-box" id="codeBox"></div>
+  </div>
+
+  <script>
+    var codeLines = [
+      '<span class="kw">def</span> <span class="fn">rose_surface</span>(u, theta):',
+      '    phi = (math.pi / <span class="num">2</span>) * math.exp(-theta / (<span class="num">8</span> * math.pi))',
+      '    petal = <span class="num">1</span> - <span class="num">0.5</span> * ((<span class="num">1.25</span> * (<span class="num">1</span> - ((<span class="num">3.6</span> * theta) % (<span class="num">2</span> * math.pi)) / math.pi) ** <span class="num">2</span> - <span class="num">0.25</span>) ** <span class="num">2</span>)',
+      '    y = <span class="num">1.95</span> * (u ** <span class="num">2</span>) * ((<span class="num">1.28</span> * u - <span class="num">1</span>) ** <span class="num">2</span>) * math.sin(phi)',
+      '    r = petal * (u * math.sin(phi) + y * math.cos(phi))',
+      '    h = petal * (u * math.cos(phi) - y * math.sin(phi))',
+      '    <span class="kw">return</span> r * math.cos(theta), h, r * math.sin(theta)',
+      '',
+      '<span class="kw">def</span> <span class="fn">stem_and_leaves</span>(yaw):',
+      '    draw_stem(curve=<span class="num">0.18</span>, thorns=<span class="num">4</span>, color=<span class="str">"#38a852"</span>)',
+      '    draw_leaf(side=-<span class="num">1</span>, y=-<span class="num">0.55</span>, angle=-<span class="num">0.65</span>)',
+      '    draw_leaf(side=<span class="num">1</span>, y=-<span class="num">0.82</span>, angle=<span class="num">0.62</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">render</span>(screen, t):',
+      '    yaw = t * <span class="num">0.65</span>',
+      '    zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> range(screen.rows)]',
+      '    <span class="kw">for</span> u, theta <span class="kw">in</span> grid(<span class="num">55</span>, <span class="num">220</span>):',
+      '        p = rotate_y(rose_surface(u, theta), yaw)',
+      '        x, y, depth = project(p)',
+      '        <span class="kw">if</span> depth &lt; zbuf[y][x]:',
+      '            zbuf[y][x] = depth',
+      '            ch = WORD[(x + y * <span class="num">3</span>) % len(WORD)]',
+      '            screen.put(x, y, ch, crimson(u, depth))',
+      '',
+      '<span class="kw">def</span> <span class="fn">main</span>():',
+      '    screen = Screen(title=<span class="str">"для тебя, родная:"</span>)',
+      '    <span class="kw">while</span> screen.open:',
+      '        render(screen, screen.time)',
+      '        screen.flip(fps=<span class="num">60</span>)',
+      '',
+      '<span class="kw">if</span> __name__ == <span class="str">"__main__"</span>:',
+      '    main()'
+    ];
+
+    var codeBox = document.getElementById('codeBox');
+    var htmlLines = '';
+    for (var idx = 0; idx < codeLines.length; idx++) {
+      var numStr = (idx + 1 < 10 ? ' ' : '') + (idx + 1);
+      htmlLines += '<div><span class="ln">' + numStr + '</span>' + codeLines[idx] + '</div>';
+    }
+    codeBox.innerHTML = htmlLines;
+
+    var canvas = document.getElementById('c');
+    var ctx = canvas.getContext('2d');
+    var W, H, cols, rows, cellW, cellH;
+    var WORD = 'ВАРЯ•';
+
+    var bokeh = [];
+    for (var bi = 0; bi < 22; bi++) {
+      bokeh.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 8 + Math.random() * 22,
+        a: 0.04 + Math.random() * 0.07,
+        sp: 0.015 + Math.random() * 0.02,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cellW = W < 450 ? 6.6 : 7.8;
+      cellH = W < 450 ? 8.6 : 10.0;
+      cols = Math.floor(W / cellW);
+      rows = Math.floor(H / cellH);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    var startTime = performance.now();
+
+    function draw(now) {
+      var elapsed = (now - startTime) / 1000;
+      var yaw = elapsed * 0.65;
+      var cosY = Math.cos(yaw);
+      var sinY = Math.sin(yaw);
+      var pitch = 0.34;
+      var cosP = Math.cos(pitch);
+      var sinP = Math.sin(pitch);
+
+      var scrollLine = Math.floor((elapsed * 1.4) % (codeLines.length - 6));
+      codeBox.scrollTop = scrollLine * 16.5;
+
+      ctx.clearRect(0, 0, W, H);
+
+      for (var bi = 0; bi < bokeh.length; bi++) {
+        var b = bokeh[bi];
+        var bx = ((b.x + elapsed * b.sp * 0.3) % 1) * W;
+        var by = ((b.y - elapsed * b.sp * 0.4 + 10) % 1) * H;
+        var alpha = b.a * (0.7 + 0.3 * Math.sin(elapsed * 1.5 + b.ph));
+        var grad = ctx.createRadialGradient(bx, by, 0, bx, by, b.r);
+        grad.addColorStop(0, 'rgba(255, 85, 135, ' + alpha + ')');
+        grad.addColorStop(1, 'rgba(255, 85, 135, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      var zbuf = new Float32Array(cols * rows);
+      zbuf.fill(1e9);
+      var cells = new Array(cols * rows);
+
+      var cx = cols * 0.5;
+      var cy = rows * 0.35;
+      var scale = Math.min(cols, rows * 1.1) * 0.25;
+
+      function putPoint(wx, wy, wz, ch, type, shade) {
+        var rx = wx * cosY - wz * sinY;
+        var rz = wx * sinY + wz * cosY;
+        var ry = -wy * cosP - rz * sinP;
+        var depth = -wy * sinP + rz * cosP;
+
+        var sx = Math.round(cx + rx * scale * 1.25);
+        var sy = Math.round(cy + ry * scale);
+
+        if (sx >= 1 && sx < cols - 1 && sy >= 2 && sy < rows - 2) {
+          var idx = sy * cols + sx;
+          if (depth < zbuf[idx]) {
+            zbuf[idx] = depth;
+            cells[idx] = { sx: sx, sy: sy, ch: ch, type: type, shade: shade };
+          }
+        }
+      }
+
+      // 1. Роза (всегда полностью раскрыта и плавно кружится)
+      var totalTurns = 9.5 * Math.PI;
+      var stepsTheta = 240;
+      var stepsU = 42;
+      for (var it = 0; it <= stepsTheta; it++) {
+        var theta = (it / stepsTheta) * totalTurns;
+        var phi = (Math.PI / 2) * Math.exp(-theta / (8 * Math.PI));
+        var sinPhi = Math.sin(phi);
+        var cosPhi = Math.cos(phi);
+        var modAngle = ((3.6 * theta) % (2 * Math.PI)) / Math.PI;
+        var petalCut = 1 - 0.5 * Math.pow(1.25 * Math.pow(1 - modAngle, 2) - 0.25, 2);
+
+        for (var iu = 1; iu <= stepsU; iu++) {
+          var u = iu / stepsU;
+          var yCurve = 1.95 * (u * u) * Math.pow(1.28 * u - 1, 2) * sinPhi;
+          var r = petalCut * (u * sinPhi + yCurve * cosPhi);
+          var h = petalCut * (u * cosPhi - yCurve * sinPhi);
+
+          var wx = r * Math.cos(theta);
+          var wz = r * Math.sin(theta);
+          var wy = h - 0.15;
+
+          var edgeGlow = u > 0.86 ? (u - 0.86) / 0.14 : 0;
+          var shade = Math.min(1, 0.22 + 0.65 * u + 0.35 * edgeGlow);
+          var ch = WORD.charAt((it + iu * 2) % WORD.length);
+          putPoint(wx, wy, wz, ch, edgeGlow > 0.45 ? 'edge' : 'petal', shade);
+        }
+      }
+
+      // 2. Зелёные чашелистики под бутоном
+      for (var s = 0; s < 5; s++) {
+        var sAng = (s * 2 * Math.PI) / 5 + 0.3;
+        for (var su = 0; su <= 14; su++) {
+          var st = su / 14;
+          var sr = 0.08 + st * 0.42;
+          var sy = -0.14 - Math.sin(st * Math.PI * 0.7) * 0.14;
+          var sw = (1 - st) * 0.08;
+          for (var sv = -2; sv <= 2; sv++) {
+            var off = (sv / 2) * sw;
+            var wx = sr * Math.cos(sAng) - off * Math.sin(sAng);
+            var wz = sr * Math.sin(sAng) + off * Math.cos(sAng);
+            putPoint(wx, sy, wz, '*', 'leaf', 0.6 + 0.3 * st);
+          }
+        }
+      }
+
+      // 3. Стебель с шипами
+      for (var syi = 0; syi <= 55; syi++) {
+        var st = syi / 55;
+        var wy = -0.15 - st * 1.45;
+        var wx = Math.sin(st * 2.2) * 0.06;
+        var wz = Math.cos(st * 1.8) * 0.04;
+        for (var sr = -1; sr <= 1; sr++) {
+          putPoint(wx + sr * 0.022, wy, wz, '|', 'stem', 0.65);
+          putPoint(wx, wy, wz + sr * 0.022, '|', 'stem', 0.55);
+        }
+        // Шипы
+        if (syi === 14 || syi === 28 || syi === 42) {
+          var dir = syi === 28 ? -1 : 1;
+          for (var sp = 1; sp <= 4; sp++) {
+            putPoint(wx + dir * sp * 0.032, wy + sp * 0.015, wz, '/', 'stem', 0.85);
+          }
+        }
+      }
+
+      // 4. Два резных листа на стебле
+      var leaves = [
+        { side: -1, baseY: -0.68, tilt: 0.42, len: 0.68 },
+        { side: 1, baseY: -0.96, tilt: 0.38, len: 0.72 }
+      ];
+      for (var li = 0; li < leaves.length; li++) {
+        var lf = leaves[li];
+        var stemX = Math.sin((( -0.15 - lf.baseY) / 1.45) * 2.2) * 0.06;
+        for (var lu = 0; lu <= 22; lu++) {
+          var u = lu / 22;
+          var lx = stemX + lf.side * u * lf.len;
+          var ly = lf.baseY + Math.sin(u * Math.PI * 0.85) * 0.14 - u * 0.08;
+          var width = Math.sin(u * Math.PI) * 0.22 * (1 - 0.25 * u);
+          for (var lv = -6; lv <= 6; lv++) {
+            var v = lv / 6;
+            var wz = v * width;
+            var wy = ly - Math.abs(v) * 0.04;
+            var ch = Math.abs(v) > 0.82 ? '+' : (v === 0 ? '-' : '*');
+            putPoint(lx, wy, wz, ch, 'leaf', 0.55 + 0.4 * (1 - Math.abs(v)));
+          }
+        }
+      }
+
+      ctx.font = 'bold ' + Math.floor(cellH * 0.92) + 'px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (var i = 0; i < cells.length; i++) {
+        var c = cells[i];
+        if (!c) continue;
+        if (c.type === 'petal') {
+          ctx.shadowColor = 'rgba(255, 35, 85, 0.65)';
+          ctx.shadowBlur = 6;
+          var r = Math.round(135 + 120 * c.shade);
+          var g = Math.round(14 + 65 * Math.pow(c.shade, 1.8));
+          var b = Math.round(45 + 85 * Math.pow(c.shade, 1.6));
+          ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+        } else if (c.type === 'edge') {
+          ctx.shadowColor = 'rgba(255, 160, 195, 0.9)';
+          ctx.shadowBlur = 9;
+          ctx.fillStyle = 'rgb(255, 195, 215)';
+        } else if (c.type === 'leaf') {
+          ctx.shadowColor = 'rgba(55, 210, 95, 0.55)';
+          ctx.shadowBlur = 5;
+          var lg = Math.round(125 + 115 * c.shade);
+          ctx.fillStyle = 'rgb(52,' + lg + ',82)';
+        } else {
+          ctx.shadowColor = 'rgba(50, 190, 85, 0.45)';
+          ctx.shadowBlur = 4;
+          ctx.fillStyle = 'rgb(58, 175, 84)';
+        }
+        ctx.fillText(c.ch, c.sx * cellW, c.sy * cellH);
+      }
+      ctx.shadowBlur = 0;
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
